@@ -1,0 +1,17 @@
+# .gitignore for antigravity/aiforcoments project
+# ---------------------------------------------------
+# Ignore the large AI model folder cloned from HuggingFace
+# (contains the distilgpt2 model files)
+
+distilgpt2/
+
+# Optional: ignore locally downloaded model binaries and wasm runtime
+models/
+llama_cpp/
+*.bin
+*.wasm
+
+# Ignore node_modules, build artifacts, etc. (if any)
+node_modules/
+dist/
+build/

@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Text Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 40px;
+            background: #f5f5f5;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .model-status {
+            padding: 12px 16px;
+            background: #e3f2fd;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            border-left: 4px solid #2196f3;
+        }
+
+        .model-status.ready {
+            background: #e8f5e9;
+            border-left-color: #4caf50;
+        }
+
+        .model-status.error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+
+        .editor-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .editor {
+            min-height: 150px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            line-height: 1.6;
+            outline: none;
+            background: transparent;
+            position: relative;
+            z-index: 1;
+            color: #333;
+        }
+
+        .editor:focus {
+            border-color: #2196f3;
+        }
+
+        .editor:empty:before {
+            content: attr(data-placeholder);
+            color: #999;
+        }
+
+        .suggestion-overlay {
+            position: absolute;
+            top: 2px;
+            /* Adjusted to account for border */
+            left: 2px;
+            right: 2px;
+            padding: 15px;
+            color: #bbb;
+            font-size: 16px;
+            line-height: 1.6;
+            pointer-events: none;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            z-index: 0;
+        }
+
+        .editor-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: #2196f3;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #1976d2;
+        }
+
+        .btn-secondary {
+            background: #666;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #555;
+        }
+
+        .info-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .info-box h3 {
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 16px;
+        }
+
+        .info-box ul {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        .info-box li {
+            margin-bottom: 8px;
+        }
+
+        .info-box code {
+            background: #e0e0e0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            flex: 1;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2196f3;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>💬 AI Text Suggestion</h1>
+        <p class="subtitle">Type something and wait for AI suggestions. Press Tab to accept.</p>
+
+        <div class="model-status" id="modelStatus">
+            ⏳ Loading AI model...
+        </div>
+
+        <div class="editor-wrapper">
+            <div id="editor" class="editor" contenteditable="true"
+                data-placeholder="Start typing... Try: 'Today I am' or 'I want to'"></div>
+            <div id="suggestion" class="suggestion-overlay"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-primary" id="acceptBtn" disabled>✓ Accept (Tab)</button>
+            <button class="btn-secondary" id="clearBtn">Clear</button>
+        </div>
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="charCount">0</div>
+                <div class="stat-label">Characters</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="wordCount">0</div>
+                <div class="stat-label">Words</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="suggestionCount">0</div>
+                <div class="stat-label">Accepted</div>
+            </div>
+        </div>
+
+        <div class="info-box">
+            <h3>How it works</h3>
+            <ul>
+                <li>The AI model <code>distilgpt2</code> runs entirely in your <strong>browser</strong>.</li>
+                <li>No data is sent to any server - it's private and works offline once loaded.</li>
+                <li>Wait for 1 second after typing for a suggestion to appear.</li>
+                <li>Use <code>Tab</code> or click <code>Accept</code> to use the suggested text.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script type="module">
+        import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.1';
+
+        // CONFIGURE LOCAL MODEL PATH HERE (if you downloaded the model)
+        // Example: env.localModelPath = '/path/to/your/models/';
+        env.allowLocalModels = true;
+        env.allowRemoteModels = true;
+
+        const editor = document.getElementById('editor');
+        const suggestionBox = document.getElementById('suggestion');
+        const modelStatus = document.getElementById('modelStatus');
+        const acceptBtn = document.getElementById('acceptBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const charCount = document.getElementById('charCount');
+        const wordCount = document.getElementById('wordCount');
+        const suggestionCount = document.getElementById('suggestionCount');
+
+        let textGenerator = null;
+        let suggestionTimer = null;
+        let currentSuggestion = '';
+        let acceptedCount = 0;
+
+        // Initialize model
+        async function initModel() {
+            try {
+                modelStatus.textContent = '⏳ Loading AI model... (first time may take 30-60 seconds)';
+                textGenerator = await pipeline('text-generation', 'Xenova/distilgpt2');
+                modelStatus.textContent = '✅ AI Model Ready! Start typing...';
+                modelStatus.className = 'model-status ready';
+            } catch (err) {
+                console.error('Model error:', err);
+                modelStatus.textContent = '❌ Failed to load model. Check console or download manually (see below).';
+                modelStatus.className = 'model-status error';
+            }
+        }
+
+        initModel();
+
+        // Update statistics
+        function updateStats() {
+            const text = editor.innerText;
+            charCount.textContent = text.length;
+            wordCount.textContent = text.trim() ? text.trim().split(/\s+/).length : 0;
+        }
+
+        // Handle input
+        editor.addEventListener('input', () => {
+            clearTimeout(suggestionTimer);
+            updateStats();
+
+            const text = editor.innerText;
+
+            // Clear suggestion if text is too short
+            if (text.trim().length < 5) {
+                suggestionBox.textContent = '';
+                currentSuggestion = '';
+                acceptBtn.disabled = true;
+                return;
+            }
+
+            // Generate suggestion after delay
+            if (textGenerator) {
+                suggestionTimer = setTimeout(() => generateSuggestion(text), 1000);
+            }
+        });
+
+        // Generate AI suggestion
+        async function generateSuggestion(text) {
+            if (!textGenerator) return;
+
+            try {
+                suggestionBox.textContent = '⏳ thinking...';
+                acceptBtn.disabled = true;
+
+                const result = await textGenerator(text, {
+                    max_new_tokens: 10,
+                    temperature: 0.7,
+                    repetition_penalty: 1.2,
+                    do_sample: true
+                });
+
+                if (result && result.length > 0) {
+                    let generated = result[0].generated_text;
+
+                    // Take only first line
+                    generated = generated.split('\n')[0];
+
+                    // Extract the new part only
+                    if (generated.startsWith(text)) {
+                        const newPart = generated.substring(text.length);
+
+                        // Check if we got meaningful suggestion
+                        if (newPart.trim().length > 0) {
+                            currentSuggestion = newPart;
+                            suggestionBox.textContent = generated;
+                            acceptBtn.disabled = false;
+                            return;
+                        }
+                    }
+                }
+
+                // No good suggestion
+                suggestionBox.textContent = '';
+                currentSuggestion = '';
+                acceptBtn.disabled = true;
+
+            } catch (err) {
+                console.error('Generation error:', err);
+                suggestionBox.textContent = '';
+                currentSuggestion = '';
+                acceptBtn.disabled = true;
+            }
+        }
+
+        // Accept suggestion
+        function acceptSuggestion() {
+            if (currentSuggestion) {
+                // Get current cursor position
+                const sel = window.getSelection();
+                const range = sel.getRangeAt(0);
+
+                // Insert the suggestion
+                const textNode = document.createTextNode(currentSuggestion);
+                range.insertNode(textNode);
+
+                // Move cursor to end
+                range.setStartAfter(textNode);
+                range.setEndAfter(textNode);
+                sel.removeAllRanges();
+                sel.addRange(range);
+
+                // Clear suggestion
+                suggestionBox.textContent = '';
+                currentSuggestion = '';
+                acceptBtn.disabled = true;
+                acceptedCount++;
+                suggestionCount.textContent = acceptedCount;
+                updateStats();
+            }
+        }
+
+        // Keyboard handler
+        editor.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab' && currentSuggestion) {
+                e.preventDefault();
+                acceptSuggestion();
+            }
+        });
+
+        // Button handlers
+        acceptBtn.addEventListener('click', acceptSuggestion);
+
+        clearBtn.addEventListener('click', () => {
+            editor.textContent = '';
+            suggestionBox.textContent = '';
+            currentSuggestion = '';
+            acceptBtn.disabled = true;
+            updateStats();
+            editor.focus();
+        });
+
+        // Initial focus
+        editor.focus();
+    </script>
+</body>
+
+</html>
